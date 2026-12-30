@@ -43,16 +43,10 @@ pipeline {
                     ./mvnw -version
                 '''
                 script {
-                    // Sur Jenkins dans Docker, partage le volume HOME avec les conteneurs scanner.
+                    // Le volume Compose du contrôleur porte normalement un nom finissant par _jenkins_home.
                     def volume = sh(
                         returnStdout: true,
-                        script: '''
-                            for mount in $(docker inspect "$HOSTNAME" --format '{{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}' 2>/dev/null); do
-                                case "$mount" in
-                                    *:/var/jenkins_home) echo "${mount%%:/var/jenkins_home}" ;;
-                                esac
-                            done
-                        '''
+                        script: '''docker volume ls --format '{{.Name}}' | grep -E '(^|_)jenkins_home$' | head -n 1'''
                     ).trim()
                     if (volume) {
                         env.JENKINS_HOME_VOLUME = volume

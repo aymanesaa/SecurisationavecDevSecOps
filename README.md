@@ -36,7 +36,7 @@ Voir [docs/architecture.md](docs/architecture.md), [docs/pipeline.md](docs/pipel
 | Spring Boot | 3.5.16, version stable officiellement compatible Java 17 à 25 ; projet ciblé sur Java 21 |
 | Maven | 3.9.16 via Maven Wrapper 3.4.0 |
 | Tests | JUnit Jupiter 5.12.2 (JUnit 5) |
-| Jenkins | Pipeline déclaratif ; Built-In Node Docker avec toolchain JDK/scanners conteneurisée |
+| Jenkins | Pipeline déclaratif ; Built-In Node Docker, JDK Tool 21 et scanners conteneurisés |
 | GitLeaks | 8.30.1 |
 | Semgrep CLI | 1.190.0 |
 | Trivy | 0.77.0 |
