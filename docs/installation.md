@@ -129,7 +129,7 @@ bash scripts/security-scan.sh trivy devsecops-app:local
 
 1. Installer une version Jenkins LTS, maintenir Java compatible avec cette version Jenkins et installer un **JDK 21 séparé** pour le job.
 2. Ajouter les plugins **Pipeline**, **Git**, **GitHub** (ou GitHub Branch Source pour multibranch), **JUnit** et **Credentials Binding**. GitHub plugin permet l'endpoint webhook ; les plugins exacts disponibles varient avec la version Jenkins.
-3. Dans **Manage Jenkins → Tools**, déclarer un JDK nommé `jdk-25` pointant vers JDK 25. Dans **Manage Jenkins → Nodes**, créer de préférence un agent Linux avec le label `linux-docker-jdk25-security`.
+3. Dans **Manage Jenkins → Tools**, déclarer un JDK nommé `jdk-21` pointant vers JDK 21. Dans **Manage Jenkins → Nodes**, créer de préférence un agent Linux avec le label `linux-docker-jdk21-security`.
 4. Installer sur cet agent : Git, Bash, Docker CLI, GitLeaks 8.30.1, Semgrep 1.190.0, Trivy 0.77.0. Le Maven Wrapper télécharge Maven 3.9.16 au premier lancement ; l'agent a besoin d'accès réseau au dépôt Maven et au registre Trivy.
 5. Autoriser l'utilisateur de service de l'agent à parler au moteur Docker selon la politique locale. Sous Linux, l'accès au groupe `docker` équivaut pratiquement à root : agent isolé et permissions contrôlées requis. Éviter de donner cet accès au contrôleur Jenkins.
 6. Créer un job **Pipeline** ou **Multibranch Pipeline**, sélectionner SCM GitHub et définir le script `Jenkinsfile` du dépôt. GitHub credentials requis seulement pour un dépôt privé.
@@ -139,7 +139,7 @@ Sous Windows natif, les étapes `sh` et les scanners n'ont pas un environnement 
 
 ## Jenkins dans Docker : accès Docker avec prudence
 
-L'image Jenkins standard ne fournit ni JDK 25 ni outils de sécurité ni Docker client configurés. Une exécution conteneurisée nécessite de construire/maintenir une image Jenkins/agent incluant les outils, ou d'attacher un agent Linux dédié. **Ne pas supposer que Jenkins accède au Docker Engine de l'hôte.**
+L'image Jenkins standard ne fournit ni JDK 21 ni outils de sécurité ni Docker client configurés. Une exécution conteneurisée nécessite de construire/maintenir une image Jenkins/agent incluant les outils, ou d'attacher un agent Linux dédié. **Ne pas supposer que Jenkins accède au Docker Engine de l'hôte.**
 
 - Préférer un conteneur contrôleur Jenkins sans accès au socket Docker et un agent Linux séparé avec droits limités.
 - Monter `/var/run/docker.sock` donne à Jenkins des privilèges très élevés sur l'hôte. Si cette option est acceptée pour une machine pédagogique isolée, monter le socket explicitement sur l'agent seulement, restreindre les utilisateurs/job, ne pas utiliser `--privileged` et ne pas exposer le contrôleur publiquement. Ce n'est pas une isolation de sécurité forte.
