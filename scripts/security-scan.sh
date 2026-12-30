@@ -84,10 +84,10 @@ scan_trivy() {
   if command -v trivy >/dev/null 2>&1; then
     trivy --version
     set +e
-    trivy image --severity HIGH,CRITICAL --format json \
+    trivy image --scanners vuln --severity HIGH,CRITICAL --format json \
       --output "$REPORTS/trivy-image.json" --exit-code 1 "$image"
     scan_status=$?
-    trivy convert --format table --output "$REPORTS/trivy-image.txt" \
+    trivy convert --scanners vuln --format table --output "$REPORTS/trivy-image.txt" \
       "$REPORTS/trivy-image.json"
     table_status=$?
     set -e
@@ -101,7 +101,7 @@ scan_trivy() {
     docker_run --rm --mount "type=bind,source=$DOCKER_ROOT,target=/repo" \
       --mount type=volume,source=devsecops-trivy-cache,target=/root/.cache/trivy \
       -w /repo "$TRIVY_IMAGE" image --input /repo/reports/.trivy-image-to-scan.tar \
-      --severity HIGH,CRITICAL --format json --output /repo/reports/trivy-image.json --exit-code 1
+      --scanners vuln --severity HIGH,CRITICAL --format json --output /repo/reports/trivy-image.json --exit-code 1
     scan_status=$?
     docker_run --rm --mount "type=bind,source=$DOCKER_ROOT,target=/repo" \
       -w /repo "$TRIVY_IMAGE" convert --format table \

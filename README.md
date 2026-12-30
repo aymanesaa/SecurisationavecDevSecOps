@@ -36,7 +36,7 @@ Voir [docs/architecture.md](docs/architecture.md), [docs/pipeline.md](docs/pipel
 | Spring Boot | 3.5.16, version stable officiellement compatible Java 17 à 25 ; projet ciblé sur Java 21 |
 | Maven | 3.9.16 via Maven Wrapper 3.4.0 |
 | Tests | JUnit Jupiter 5.12.2 (JUnit 5) |
-| Jenkins | Pipeline déclaratif ; agent Linux avec JDK 21 |
+| Jenkins | Pipeline déclaratif ; Built-In Node Docker avec toolchain JDK/scanners conteneurisée |
 | GitLeaks | 8.30.1 |
 | Semgrep CLI | 1.190.0 |
 | Trivy | 0.77.0 |
@@ -100,6 +100,8 @@ L'image compile avec JDK 21, n'embarque que le JAR au runtime et s'exécute sous
 
 Ordre : checkout → compilation → tests JUnit → GitLeaks → Semgrep → build Docker → Trivy → publication Docker Hub optionnelle. Un échec interrompt le flux avant la publication. Le push est désactivé par défaut (`PUSH_IMAGE=false`) et exige un identifiant de credentials Jenkins configuré.
 
+Sur Jenkins dans Docker, le `Jenkinsfile` utilise l'installation Jenkins `jdk-21` pour Maven, puis détecte le volume nommé `JENKINS_HOME` et exécute GitLeaks, Semgrep et Trivy dans leurs images Docker épinglées. Les CLIs scanners ne doivent donc pas être installés dans le contrôleur ; le Docker CLI/Engine doit être accessible depuis le Built-In Node.
+
 - **GitLeaks** : scanne le répertoire de travail (y compris les fichiers non commités) et l'historique Git ; marqueur de démonstration configuré dans `.gitleaks.toml`.
 - **Semgrep** : pack communautaire `p/java` plus règles projet Java/Spring dans `.semgrep/rules.yaml` (exécution de commandes, SQL dynamique, CORS permissif et `@RequestBody` sans validation). Les findings `ERROR` sont bloquants.
 - **Trivy** : scan de l'image construite ; les sévérités `HIGH` et `CRITICAL` sont bloquantes, sans `ignore-unfixed`.
@@ -132,7 +134,7 @@ Les fixtures source ne sont pas présentes dans l'état normal du workspace. La 
 
 ## Résultats observés et limites
 
-Validations réellement faites dans cet environnement : 4 tests JUnit réussis sous JDK 21 (et sous le JDK local) ; scans de base GitLeaks et Semgrep sans finding bloquant ; les fixtures de démonstration ont bien été détectées. Le scan Trivy 0.77.0 de l'image Java 21 a relevé 28 HIGH et 10 CRITICAL dans ses résultats JSON. En conséquence, le pipeline normal est actuellement conçu pour échouer à Trivy et **bloquer la publication** jusqu'à la mise à jour/remédiation des dépendances concernées. Ces vulnérabilités ne sont pas ignorées. Les rapports générés sont sous `reports/` (répertoire local ignoré par Git). Le pipeline Jenkins lui-même n'a pas été exécuté faute de serveur/agent Jenkins configuré.
+Validations réellement faites dans cet environnement : 4 tests JUnit réussis sous JDK 21 (et sous le JDK local) ; scans de base GitLeaks et Semgrep sans finding bloquant ; les fixtures de démonstration ont bien été détectées. Le scan Trivy 0.77.0 de l'image Java 21 a relevé 28 HIGH et 10 CRITICAL dans ses résultats JSON. En conséquence, le pipeline normal est actuellement conçu pour échouer à Trivy et **bloquer la publication** jusqu'à la mise à jour/remédiation des dépendances concernées. Ces vulnérabilités ne sont pas ignorées. Les rapports générés sont sous `reports/` (répertoire local ignoré par Git). Le pipeline Jenkins a été déclenché, mais les premières exécutions se sont arrêtées avant les contrôles (configuration JDK/Maven). Le Maven Wrapper et les 4 tests ont depuis été vérifiés dans le conteneur Jenkins avec Java 21 ; le `Jenkinsfile` actualisé qui conteneurise les scanners doit encore être envoyé au dépôt et relancé.
 
 Un scan statique n'est pas une preuve d'absence de vulnérabilité. Les règles et bases CVE évoluent, les règles communautaires peuvent produire des faux positifs, et le scan Trivy porte sur l'image construite, pas sur un audit complet du comportement à l'exécution. Les scans d'images anciennes dépendent du maintien de leurs métadonnées de vulnérabilité.
 

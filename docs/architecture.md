@@ -2,18 +2,18 @@
 
 ## Vue générale
 
-Le dépôt contient une petite API Spring Boot et les éléments de sa chaîne de livraison sécurisée. Jenkins s'exécute de préférence sur un agent Linux isolé disposant de JDK 21, Docker CLI/Engine et des trois outils. GitHub transmet les changements à Jenkins par webhook ; il ne s'agit pas d'un déploiement automatique en production.
+Le dépôt contient une petite API Spring Boot et les éléments de sa chaîne de livraison sécurisée. Jenkins s'exécute ici sur son Built-In Node Linux avec JDK Tool 21 et Docker CLI/Engine. Le `Jenkinsfile` partage le volume nommé `JENKINS_HOME` avec les conteneurs GitLeaks, Semgrep et Trivy ; les CLIs scanners ne sont pas requis dans le contrôleur. GitHub transmet les changements à Jenkins par webhook ; il ne s'agit pas d'un déploiement automatique en production.
 
 ```mermaid
 flowchart TD
     C[Contributeurs] -->|commit / PR| R[GitHub : dépôt]
     R -->|webhook signé / HTTPS| J[Jenkins Controller]
-    J --> A[Agent Linux dédié]
+    J --> A[Built-In Node Linux + Docker]
     A --> CO[Checkout : branche + SHA]
-    CO --> MV[Maven Wrapper + JDK 21]
+    CO --> MV[Maven Wrapper via Jenkins JDK Tool 21]
     MV --> UT[JUnit 5 : unitaires + intégration]
-    UT --> GL[GitLeaks : arbre de travail + historique]
-    GL --> SM[Semgrep : packs Java/Spring + règles du projet]
+    UT --> GL[GitLeaks en conteneur : arbre + historique]
+    GL --> SM[Semgrep en conteneur : Java/Spring + règles locales]
     SM --> DB[Docker multi-stage : compilation + runtime JRE 21]
     DB --> TR[Trivy : image, sévérités HIGH/CRITICAL]
     TR -->|tous les contrôles réussissent| DH[Docker Hub, optionnel]

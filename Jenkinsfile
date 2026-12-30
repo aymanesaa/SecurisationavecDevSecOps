@@ -1,5 +1,6 @@
 pipeline {
-    agent { label 'linux-docker-jdk21-security' }
+    // With only Built-In Node available, `any` schedules the job there.
+    agent any
 
     parameters {
         booleanParam(name: 'PUSH_IMAGE', defaultValue: false, description: 'Autoriser explicitement le push Docker Hub après réussite de tous les scans')
@@ -9,13 +10,13 @@ pipeline {
 
     options {
         timestamps()
-        timeout(time: 45, unit: 'MINUTES')
+        timeout(time: 60, unit: 'MINUTES')
         disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '20'))
     }
 
     tools {
-        // Déclarer JDK 21 dans Manage Jenkins > Tools avec exactement ce nom.
+        // Déclarer cette installation dans Manage Jenkins > Tools.
         jdk 'jdk-21'
     }
 
@@ -23,10 +24,11 @@ pipeline {
         IMAGE_NAME = 'devsecops-app'
         IMAGE_TAG = "${BUILD_NUMBER}"
         DOCKERHUB_CREDENTIALS_ID = 'dockerhub-devsecops'
-        // Valeurs alignées sur les releases stables vérifiées ; outils préinstallés sur l'agent.
-        GITLEAKS_VERSION = '8.30.1'
-        SEMGREP_VERSION = '1.190.0'
-        TRIVY_VERSION = '0.77.0'
+        JENKINS_HOME_VOLUME = ''
+        DOCKER_SCANNERS = 'false'
+        GITLEAKS_IMAGE = 'zricethezav/gitleaks:v8.30.1'
+        SEMGREP_IMAGE = 'semgrep/semgrep:1.190.0'
+        TRIVY_IMAGE = 'aquasec/trivy:0.77.0'
     }
 
     stages {
@@ -40,6 +42,26 @@ pipeline {
                     chmod +x mvnw
                     ./mvnw -version
                 '''
+                script {
+                    // Sur Jenkins dans Docker, partage le volume HOME avec les conteneurs scanner.
+                    def volume = sh(
+                        returnStdout: true,
+                        script: '''
+                            for mount in $(docker inspect "$HOSTNAME" --format '{{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}' 2>/dev/null); do
+                                case "$mount" in
+                                    *:/var/jenkins_home) echo "${mount%%:/var/jenkins_home}" ;;
+                                esac
+                            done
+                        '''
+                    ).trim()
+                    if (volume) {
+                        env.JENKINS_HOME_VOLUME = volume
+                        env.DOCKER_SCANNERS = 'true'
+                        echo "Scanners conteneurisés ; volume Jenkins partagé : ${volume}"
+                    } else {
+                        echo 'Volume Jenkins Docker non détecté : les CLIs scanner du nœud seront utilisés.'
+                    }
+                }
             }
         }
 
@@ -77,12 +99,22 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p reports
-                    gitleaks version
-                    # Fichiers présents (y compris non commités) et historique Git sont scannés.
-                    gitleaks dir . --config .gitleaks.toml --report-format json \
-                        --report-path reports/gitleaks-dir.json --redact
-                    gitleaks git . --config .gitleaks.toml --report-format json \
-                        --report-path reports/gitleaks-git.json --redact
+                    if [ "$DOCKER_SCANNERS" = "true" ]; then
+                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                            --workdir "$WORKSPACE" "$GITLEAKS_IMAGE" version
+                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                            --workdir "$WORKSPACE" "$GITLEAKS_IMAGE" dir . --config .gitleaks.toml \
+                            --report-format json --report-path reports/gitleaks-dir.json --redact
+                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                            --workdir "$WORKSPACE" "$GITLEAKS_IMAGE" git . --config .gitleaks.toml \
+                            --report-format json --report-path reports/gitleaks-git.json --redact
+                    else
+                        gitleaks version
+                        gitleaks dir . --config .gitleaks.toml --report-format json \
+                            --report-path reports/gitleaks-dir.json --redact
+                        gitleaks git . --config .gitleaks.toml --report-format json \
+                            --report-path reports/gitleaks-git.json --redact
+                    fi
                 '''
             }
         }
@@ -91,19 +123,25 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p reports
-                    semgrep --version
-                    semgrep scan --config p/java --config .semgrep/rules.yaml --no-git-ignore \
-                        --severity ERROR --error --json --output reports/semgrep.json \
-                        src/main/java
+                    if [ "$DOCKER_SCANNERS" = "true" ]; then
+                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                            --workdir "$WORKSPACE" "$SEMGREP_IMAGE" semgrep --version
+                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                            --workdir "$WORKSPACE" "$SEMGREP_IMAGE" semgrep scan --config p/java \
+                            --config .semgrep/rules.yaml --no-git-ignore --severity ERROR --error \
+                            --json --output reports/semgrep.json src/main/java
+                    else
+                        semgrep --version
+                        semgrep scan --config p/java --config .semgrep/rules.yaml --no-git-ignore \
+                            --severity ERROR --error --json --output reports/semgrep.json src/main/java
+                    fi
                 '''
             }
         }
 
         stage('Docker build') {
             steps {
-                sh '''
-                    docker build --pull -t ${IMAGE_NAME}:${IMAGE_TAG} .
-                '''
+                sh 'docker build --pull -t ${IMAGE_NAME}:${IMAGE_TAG} .'
             }
         }
 
@@ -111,23 +149,38 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p reports
-                    trivy --version
+                    scan_image="${IMAGE_NAME}:${IMAGE_TAG}"
                     if [ "$SECURITY_DEMO" = "trivy" ]; then
                         scan_image='python:3.8.0-slim-buster'
                         docker pull "$scan_image"
                         echo "Démonstration Trivy : scan isolé de $scan_image (publication désactivée)."
-                    else
-                        scan_image="${IMAGE_NAME}:${IMAGE_TAG}"
                     fi
                     set +e
-                    trivy image --severity HIGH,CRITICAL --format json \
-                        --output reports/trivy-image.json --exit-code 1 "$scan_image"
-                    scan_status=$?
+                    if [ "$DOCKER_SCANNERS" = "true" ]; then
+                        docker run --rm "$TRIVY_IMAGE" version
+                        docker save --output reports/.trivy-image-to-scan.tar "$scan_image"
+                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                            --mount type=volume,source=devsecops-trivy-cache,target=/root/.cache/trivy \
+                            --workdir "$WORKSPACE" "$TRIVY_IMAGE" image --input reports/.trivy-image-to-scan.tar \
+                            --scanners vuln --severity HIGH,CRITICAL --format json --output reports/trivy-image.json --exit-code 1
+                        scan_status=$?
+                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                            --workdir "$WORKSPACE" "$TRIVY_IMAGE" convert --scanners vuln --format table \
+                            --output reports/trivy-image.txt reports/trivy-image.json
+                        table_status=$?
+                    else
+                        trivy --version
+                        trivy image --scanners vuln --severity HIGH,CRITICAL --format json \
+                            --output reports/trivy-image.json --exit-code 1 "$scan_image"
+                        scan_status=$?
+                        trivy convert --scanners vuln --format table --output reports/trivy-image.txt reports/trivy-image.json
+                        table_status=$?
+                    fi
                     set -e
-                    trivy image --severity HIGH,CRITICAL --format table \
-                        --output reports/trivy-image.txt "$scan_image"
-                    cat reports/trivy-image.txt
-                    exit "$scan_status"
+                    rm -f reports/.trivy-image-to-scan.tar
+                    [ -f reports/trivy-image.txt ] && cat reports/trivy-image.txt
+                    if [ "$scan_status" -ne 0 ]; then exit "$scan_status"; fi
+                    exit "$table_status"
                 '''
             }
         }
@@ -166,8 +219,8 @@ pipeline {
             }
             archiveArtifacts artifacts: 'reports/*', allowEmptyArchive: true, fingerprint: true
             sh 'bash scripts/cleanup.sh || true'
-            // Retirer les images de test après archivage ; aucune publication implicite.
             sh '''
+                rm -f reports/.trivy-image-to-scan.tar || true
                 docker logout >/dev/null 2>&1 || true
                 docker image rm "${IMAGE_NAME}:${IMAGE_TAG}" >/dev/null 2>&1 || true
                 if [ "$SECURITY_DEMO" = "trivy" ]; then
