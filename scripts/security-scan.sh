@@ -104,7 +104,7 @@ scan_trivy() {
       --scanners vuln --severity HIGH,CRITICAL --format json --output /repo/reports/trivy-image.json --exit-code 1
     scan_status=$?
     docker_run --rm --mount "type=bind,source=$DOCKER_ROOT,target=/repo" \
-      -w /repo "$TRIVY_IMAGE" convert --format table \
+      -w /repo "$TRIVY_IMAGE" convert --scanners vuln --format table \
       --output /repo/reports/trivy-image.txt /repo/reports/trivy-image.json
     table_status=$?
     set -e
