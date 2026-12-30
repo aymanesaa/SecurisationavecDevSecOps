@@ -100,7 +100,7 @@ L'image compile avec JDK 21, n'embarque que le JAR au runtime et s'exécute sous
 
 Ordre : checkout → compilation → tests JUnit → GitLeaks → Semgrep → build Docker → Trivy → publication Docker Hub optionnelle. Un échec interrompt le flux avant la publication. Le push est désactivé par défaut (`PUSH_IMAGE=false`) et exige un identifiant de credentials Jenkins configuré.
 
-Sur Jenkins dans Docker, le `Jenkinsfile` utilise l'installation Jenkins `jdk-21` pour Maven, puis détecte le volume nommé `JENKINS_HOME` et exécute GitLeaks, Semgrep et Trivy dans leurs images Docker épinglées. Les CLIs scanners ne doivent donc pas être installés dans le contrôleur ; le Docker CLI/Engine doit être accessible depuis le Built-In Node.
+Sur Jenkins dans Docker, le `Jenkinsfile` utilise l'installation Jenkins `jdk-21` pour Maven, inspecte le conteneur Jenkins nommé `jenkins` pour détecter le volume `JENKINS_HOME`, puis exécute GitLeaks, Semgrep et Trivy dans leurs images Docker épinglées. Les CLIs scanners ne doivent donc pas être installés dans le contrôleur ; le Docker CLI/Engine doit être accessible depuis le Built-In Node.
 
 - **GitLeaks** : scanne le répertoire de travail (y compris les fichiers non commités) et l'historique Git ; marqueur de démonstration configuré dans `.gitleaks.toml`.
 - **Semgrep** : pack communautaire `p/java` plus règles projet Java/Spring dans `.semgrep/rules.yaml` (exécution de commandes, SQL dynamique, CORS permissif et `@RequestBody` sans validation). Les findings `ERROR` sont bloquants.

@@ -24,8 +24,8 @@ pipeline {
         IMAGE_NAME = 'devsecops-app'
         IMAGE_TAG = "${BUILD_NUMBER}"
         DOCKERHUB_CREDENTIALS_ID = 'dockerhub-devsecops'
-        JENKINS_HOME_VOLUME = ''
-        DOCKER_SCANNERS = 'false'
+        // Nom affiché par `docker ps` pour le conteneur Jenkins de cette installation.
+        JENKINS_CONTAINER_NAME = 'jenkins'
         GITLEAKS_IMAGE = 'zricethezav/gitleaks:v8.30.1'
         SEMGREP_IMAGE = 'semgrep/semgrep:1.190.0'
         TRIVY_IMAGE = 'aquasec/trivy:0.77.0'
@@ -43,14 +43,18 @@ pipeline {
                     ./mvnw -version
                 '''
                 script {
-                    // Le volume Compose du contrôleur porte normalement un nom finissant par _jenkins_home.
+                    // Inspecter le conteneur Jenkins nommé pour trouver le volume réellement monté sur JENKINS_HOME.
                     def volume = sh(
                         returnStdout: true,
-                        script: '''docker volume ls --format '{{.Name}}' | grep -E '(^|_)jenkins_home$' | head -n 1'''
+                        script: '''
+                            for mount in $(docker inspect "$JENKINS_CONTAINER_NAME" --format '{{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}' 2>/dev/null); do
+                                case "$mount" in
+                                    *:/var/jenkins_home) echo "${mount%%:/var/jenkins_home}" ;;
+                                esac
+                            done
+                        '''
                     ).trim()
                     if (volume) {
-                        env.JENKINS_HOME_VOLUME = volume
-                        env.DOCKER_SCANNERS = 'true'
                         echo "Scanners conteneurisés ; volume Jenkins partagé : ${volume}"
                     } else {
                         echo 'Volume Jenkins Docker non détecté : les CLIs scanner du nœud seront utilisés.'
@@ -93,13 +97,21 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p reports
-                    if [ "$DOCKER_SCANNERS" = "true" ]; then
-                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                    volume="$(for mount in $(docker inspect "$JENKINS_CONTAINER_NAME" --format '{{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}' 2>/dev/null); do
+                        case "$mount" in
+                            *:/var/jenkins_home) echo "${mount%%:/var/jenkins_home}" ;;
+                        esac
+                    done)"
+                    if [ -z "$volume" ]; then
+                        volume="$(docker volume ls --format '{{.Name}}' | grep -E '(^|_)jenkins_home$' | head -n 1 || true)"
+                    fi
+                    if [ -n "$volume" ]; then
+                        docker run --rm --mount "type=volume,source=$volume,target=/var/jenkins_home" \
                             --workdir "$WORKSPACE" "$GITLEAKS_IMAGE" version
-                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                        docker run --rm --mount "type=volume,source=$volume,target=/var/jenkins_home" \
                             --workdir "$WORKSPACE" "$GITLEAKS_IMAGE" dir . --config .gitleaks.toml \
                             --report-format json --report-path reports/gitleaks-dir.json --redact
-                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                        docker run --rm --mount "type=volume,source=$volume,target=/var/jenkins_home" \
                             --workdir "$WORKSPACE" "$GITLEAKS_IMAGE" git . --config .gitleaks.toml \
                             --report-format json --report-path reports/gitleaks-git.json --redact
                     else
@@ -117,10 +129,18 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p reports
-                    if [ "$DOCKER_SCANNERS" = "true" ]; then
-                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                    volume="$(for mount in $(docker inspect "$JENKINS_CONTAINER_NAME" --format '{{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}' 2>/dev/null); do
+                        case "$mount" in
+                            *:/var/jenkins_home) echo "${mount%%:/var/jenkins_home}" ;;
+                        esac
+                    done)"
+                    if [ -z "$volume" ]; then
+                        volume="$(docker volume ls --format '{{.Name}}' | grep -E '(^|_)jenkins_home$' | head -n 1 || true)"
+                    fi
+                    if [ -n "$volume" ]; then
+                        docker run --rm --mount "type=volume,source=$volume,target=/var/jenkins_home" \
                             --workdir "$WORKSPACE" "$SEMGREP_IMAGE" semgrep --version
-                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                        docker run --rm --mount "type=volume,source=$volume,target=/var/jenkins_home" \
                             --workdir "$WORKSPACE" "$SEMGREP_IMAGE" semgrep scan --config p/java \
                             --config .semgrep/rules.yaml --no-git-ignore --severity ERROR --error \
                             --json --output reports/semgrep.json src/main/java
@@ -149,16 +169,24 @@ pipeline {
                         docker pull "$scan_image"
                         echo "Démonstration Trivy : scan isolé de $scan_image (publication désactivée)."
                     fi
+                    volume="$(for mount in $(docker inspect "$JENKINS_CONTAINER_NAME" --format '{{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}' 2>/dev/null); do
+                        case "$mount" in
+                            *:/var/jenkins_home) echo "${mount%%:/var/jenkins_home}" ;;
+                        esac
+                    done)"
+                    if [ -z "$volume" ]; then
+                        volume="$(docker volume ls --format '{{.Name}}' | grep -E '(^|_)jenkins_home$' | head -n 1 || true)"
+                    fi
                     set +e
-                    if [ "$DOCKER_SCANNERS" = "true" ]; then
+                    if [ -n "$volume" ]; then
                         docker run --rm "$TRIVY_IMAGE" version
                         docker save --output reports/.trivy-image-to-scan.tar "$scan_image"
-                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                        docker run --rm --mount "type=volume,source=$volume,target=/var/jenkins_home" \
                             --mount type=volume,source=devsecops-trivy-cache,target=/root/.cache/trivy \
                             --workdir "$WORKSPACE" "$TRIVY_IMAGE" image --input reports/.trivy-image-to-scan.tar \
                             --scanners vuln --severity HIGH,CRITICAL --format json --output reports/trivy-image.json --exit-code 1
                         scan_status=$?
-                        docker run --rm --mount "type=volume,source=$JENKINS_HOME_VOLUME,target=/var/jenkins_home" \
+                        docker run --rm --mount "type=volume,source=$volume,target=/var/jenkins_home" \
                             --workdir "$WORKSPACE" "$TRIVY_IMAGE" convert --scanners vuln --format table \
                             --output reports/trivy-image.txt reports/trivy-image.json
                         table_status=$?

@@ -1,6 +1,6 @@
 # Pipeline Jenkins
 
-Le pipeline déclaratif utilise `agent any` et s'exécute sur le Built-In Node lorsque c'est le seul nœud Jenkins disponible. Il demande un JDK Tool nommé `jdk-21` pour Maven et détecte, sur Jenkins dans Docker, le volume nommé monté sur `/var/jenkins_home` pour partager le workspace avec les conteneurs scanner. Dans ce mode, GitLeaks, Semgrep et Trivy sont lancés depuis leurs images versionnées, donc leurs CLI n'ont pas à être installées dans le conteneur Jenkins. Le nœud doit avoir Git, Bash, Docker CLI/Engine accessible, le JDK Tool 21, un volume Jenkins nommé et l'accès réseau à Maven Central et aux images scanner.
+Le pipeline déclaratif utilise `agent any` et s'exécute sur le Built-In Node lorsque c'est le seul nœud Jenkins disponible. Il demande un JDK Tool nommé `jdk-21` pour Maven et inspecte le conteneur `jenkins` pour repérer le volume nommé monté sur `/var/jenkins_home`, afin de partager le workspace avec les conteneurs scanner. Si le conteneur Jenkins porte un autre nom, modifier `JENKINS_CONTAINER_NAME` dans le `Jenkinsfile`. Dans ce mode, GitLeaks, Semgrep et Trivy sont lancés depuis leurs images versionnées, donc leurs CLI n'ont pas à être installées dans le conteneur Jenkins. Le nœud doit avoir Git, Bash, Docker CLI/Engine accessible, le JDK Tool 21, un volume Jenkins nommé et l'accès réseau à Maven Central et aux images scanner.
 
 Si aucun volume Docker `JENKINS_HOME` n'est détecté, le Jenkinsfile utilise les CLI scanners installées sur le nœud au lieu de leurs conteneurs.
 
