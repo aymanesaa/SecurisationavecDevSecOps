@@ -34,7 +34,7 @@ Nettoyage local : `bash scripts/cleanup.sh`.
 
 ## 3 — Image ancienne : Trivy
 
-La démonstration utilise `python:3.8.0-slim-buster`, distincte de l'image applicative construite sur Java 25. Trivy ne scanne cette image qu'en mode explicite de démonstration.
+La démonstration utilise `python:3.8.0-slim-buster`, distincte de l'image applicative construite sur Java 21. Trivy ne scanne cette image qu'en mode explicite de démonstration.
 
 Test local :
 

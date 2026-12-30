@@ -2,7 +2,7 @@
 
 ## Vue générale
 
-Le dépôt contient une petite API Spring Boot et les éléments de sa chaîne de livraison sécurisée. Jenkins s'exécute de préférence sur un agent Linux isolé disposant de JDK 25, Docker CLI/Engine et des trois outils. GitHub transmet les changements à Jenkins par webhook ; il ne s'agit pas d'un déploiement automatique en production.
+Le dépôt contient une petite API Spring Boot et les éléments de sa chaîne de livraison sécurisée. Jenkins s'exécute de préférence sur un agent Linux isolé disposant de JDK 21, Docker CLI/Engine et des trois outils. GitHub transmet les changements à Jenkins par webhook ; il ne s'agit pas d'un déploiement automatique en production.
 
 ```mermaid
 flowchart TD
@@ -10,11 +10,11 @@ flowchart TD
     R -->|webhook signé / HTTPS| J[Jenkins Controller]
     J --> A[Agent Linux dédié]
     A --> CO[Checkout : branche + SHA]
-    CO --> MV[Maven Wrapper + JDK 25]
+    CO --> MV[Maven Wrapper + JDK 21]
     MV --> UT[JUnit 5 : unitaires + intégration]
     UT --> GL[GitLeaks : arbre de travail + historique]
     GL --> SM[Semgrep : packs Java/Spring + règles du projet]
-    SM --> DB[Docker multi-stage : compilation + runtime JRE 25]
+    SM --> DB[Docker multi-stage : compilation + runtime JRE 21]
     DB --> TR[Trivy : image, sévérités HIGH/CRITICAL]
     TR -->|tous les contrôles réussissent| DH[Docker Hub, optionnel]
     GL -. secret .-> X[Build échoué, pas de push]
@@ -27,8 +27,8 @@ flowchart TD
 
 - `src/main`: API REST sans stockage ni secret. `/api/hello` et `/api/health` renvoient des objets JSON.
 - `src/test`: tests unitaires du contrôleur et tests d'intégration HTTP avec Spring Boot/MockMvc.
-- `pom.xml`, `mvnw*`, `.mvn/wrapper`: versions du framework, niveau bytecode 25 et distribution Maven reproductible.
-- `Dockerfile`: compilation Maven/JDK 25 puis runtime `eclipse-temurin:25-jre-alpine` ; utilisateur UID 10001, JAR seul copié.
+- `pom.xml`, `mvnw*`, `.mvn/wrapper`: versions du framework, niveau bytecode 21 et distribution Maven reproductible.
+- `Dockerfile`: compilation Maven/JDK 21 puis runtime `eclipse-temurin:21-jre-alpine` ; utilisateur UID 10001, JAR seul copié.
 - `compose.yaml`: exposition locale de 8080, healthcheck, système de fichiers en lecture seule, capacités retirées et `no-new-privileges`.
 - `.gitleaks.toml`, `.semgrep/rules.yaml`: paramètres/règles spécifiques au dépôt.
 - `scripts/`: scans et scénarios de détection à la demande.
@@ -38,7 +38,7 @@ flowchart TD
 ## Flux et conditions de livraison
 
 1. Un push ou une pull request déclenche le job Jenkins.
-2. Jenkins checkout le SHA, construit et teste avec Java 25.
+2. Jenkins checkout le SHA, construit et teste avec Java 21.
 3. GitLeaks scanne le répertoire de travail et l'historique Git ; un secret détecté arrête le build.
 4. Semgrep exécute les packs Java/Spring et les règles locales ; un finding ERROR arrête le build.
 5. Docker ne construit l'image qu'après les contrôles source.

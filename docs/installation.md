@@ -1,8 +1,8 @@
 # Installation et exécution
 
-## Java 25 et Maven
+## Java 21 et Maven
 
-Le dépôt cible Java 25 : `java.version=25`, Maven Compiler `release=25`, images de build et runtime Java 25. Spring Boot 3.5.16 annonce la compatibilité Java 17–25 dans sa documentation officielle (consultée le 30/12/2026). Cette branche est retenue pour rester sur JUnit 5, exigé par le projet, sans incompatibilité avec Spring Framework. Apache Maven 3.9.16 est lancé par Maven Wrapper 3.4.0.
+Le projet cible exclusivement Java 21 : `java.version=21`, Maven Compiler `release=21`, image de build JDK 21 et runtime JRE 21. Spring Boot 3.5.16 annonce une compatibilité Java 17–25 dans sa documentation officielle ; Java 21 est donc supporté. Apache Maven 3.9.16 est lancé par Maven Wrapper 3.4.0, et les tests utilisent JUnit 5.
 
 Vérifier :
 
@@ -12,7 +12,7 @@ java -version
 mvn -version  # seulement si Maven globalement installé
 ```
 
-Le JDK 25 doit comprendre `javac`, `JAVA_HOME` doit pointer vers ce JDK et être cohérent avec `PATH`. Sous Linux/WSL, si le bit exécutable n'est pas préservé lors du clone, exécuter une fois `chmod +x mvnw`. Sous Windows, utiliser `./mvnw.cmd -version` depuis PowerShell ou `./mvnw -version` depuis Git Bash.
+Le JDK 21 doit comprendre `javac`, `JAVA_HOME` doit pointer vers ce JDK et être cohérent avec `PATH`. Sous Linux/WSL, si le bit exécutable n'est pas préservé lors du clone, exécuter une fois `chmod +x mvnw`. Sous Windows, utiliser `./mvnw.cmd -version` depuis PowerShell ou `./mvnw -version` depuis Git Bash.
 
 ## Docker
 
@@ -127,7 +127,7 @@ bash scripts/security-scan.sh trivy devsecops-app:local
 
 ## Jenkins installé sur Windows ou Linux
 
-1. Installer une version Jenkins LTS, maintenir Java compatible avec cette version Jenkins et installer un **JDK 25 séparé** pour le job.
+1. Installer une version Jenkins LTS, maintenir Java compatible avec cette version Jenkins et installer un **JDK 21 séparé** pour le job.
 2. Ajouter les plugins **Pipeline**, **Git**, **GitHub** (ou GitHub Branch Source pour multibranch), **JUnit** et **Credentials Binding**. GitHub plugin permet l'endpoint webhook ; les plugins exacts disponibles varient avec la version Jenkins.
 3. Dans **Manage Jenkins → Tools**, déclarer un JDK nommé `jdk-25` pointant vers JDK 25. Dans **Manage Jenkins → Nodes**, créer de préférence un agent Linux avec le label `linux-docker-jdk25-security`.
 4. Installer sur cet agent : Git, Bash, Docker CLI, GitLeaks 8.30.1, Semgrep 1.190.0, Trivy 0.77.0. Le Maven Wrapper télécharge Maven 3.9.16 au premier lancement ; l'agent a besoin d'accès réseau au dépôt Maven et au registre Trivy.

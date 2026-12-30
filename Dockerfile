@@ -1,5 +1,5 @@
-# Build sous JDK 25 avec le Maven Wrapper du projet.
-FROM maven:3.9.16-eclipse-temurin-25 AS build
+# Build sous JDK 21 avec le Maven Wrapper du projet.
+FROM maven:3.9.16-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
@@ -7,8 +7,8 @@ RUN chmod +x mvnw && ./mvnw -B -ntp dependency:go-offline
 COPY src/ src/
 RUN ./mvnw -B -ntp clean package -DskipTests
 
-# Runtime JRE 25 léger, sans Maven ni sources.
-FROM eclipse-temurin:25-jre-alpine
+# Runtime JRE 21 léger, sans Maven ni sources.
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app
 COPY --from=build --chown=10001:10001 /workspace/target/devsecops-app.jar /app/app.jar

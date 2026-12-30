@@ -13,7 +13,7 @@ Objectifs : automatiser build et tests, produire des rapports auditables, faire 
 ```mermaid
 flowchart LR
     DEV[Développeurs] -->|push / pull request| GH[GitHub]
-    GH -->|webhook| J[Jenkins, agent Linux JDK 25]
+    GH -->|webhook| J[Jenkins, agent Linux JDK 21]
     J --> B[Checkout, Maven build et tests]
     B --> GL[GitLeaks : fichiers + historique]
     GL --> SG[Semgrep : Java, Spring et règles locales]
@@ -32,11 +32,11 @@ Voir [docs/architecture.md](docs/architecture.md), [docs/pipeline.md](docs/pipel
 
 | Technologie | Version / choix |
 |---|---|
-| Java | 25 (JDK ; vérifié dans l'environnement de travail) |
-| Spring Boot | 3.5.16, version stable officiellement compatible Java 17 à 25 |
+| Java | 21 (JDK 21 pour compilation, exécution et agent Jenkins) |
+| Spring Boot | 3.5.16, version stable officiellement compatible Java 17 à 25 ; projet ciblé sur Java 21 |
 | Maven | 3.9.16 via Maven Wrapper 3.4.0 |
 | Tests | JUnit Jupiter 5.12.2 (JUnit 5) |
-| Jenkins | Pipeline déclaratif ; agent Linux avec JDK 25 |
+| Jenkins | Pipeline déclaratif ; agent Linux avec JDK 21 |
 | GitLeaks | 8.30.1 |
 | Semgrep CLI | 1.190.0 |
 | Trivy | 0.77.0 |
@@ -46,7 +46,7 @@ Compatibilité Java de Spring Boot et versions Maven confirmées par les documen
 
 ## Prérequis
 
-- JDK 25 (le Maven Wrapper ne nécessite pas une installation globale de Maven ; sous Linux, faire `chmod +x mvnw` si le bit exécutable n'a pas été conservé).
+- JDK 21 (le Maven Wrapper ne nécessite pas une installation globale de Maven ; sous Linux, faire `chmod +x mvnw` si le bit exécutable n'a pas été conservé).
 - Docker Desktop ou Docker Engine avec Compose v2 pour les images/Compose.
 - Git.
 - GitLeaks, Semgrep et Trivy pour les scans locaux ; avec Docker Engine disponible, les scripts lancent automatiquement leurs images versionnées si les binaires locaux manquent. Pour Jenkins, les binaires doivent être installés sur l'agent.
@@ -94,7 +94,7 @@ docker compose logs -f
 docker compose down
 ```
 
-L'image compile avec JDK 25, n'embarque que le JAR au runtime et s'exécute sous UID non-root. Le conteneur n'a pas de privilèges/capacités supplémentaires et son endpoint `/api/health` sert au healthcheck.
+L'image compile avec JDK 21, n'embarque que le JAR au runtime et s'exécute sous UID non-root. Le conteneur n'a pas de privilèges/capacités supplémentaires et son endpoint `/api/health` sert au healthcheck.
 
 ## Pipeline et contrôles de sécurité
 

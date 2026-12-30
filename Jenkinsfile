@@ -1,5 +1,5 @@
 pipeline {
-    agent { label 'linux-docker-jdk25-security' }
+    agent { label 'linux-docker-jdk21-security' }
 
     parameters {
         booleanParam(name: 'PUSH_IMAGE', defaultValue: false, description: 'Autoriser explicitement le push Docker Hub après réussite de tous les scans')
@@ -15,8 +15,8 @@ pipeline {
     }
 
     tools {
-        // Déclarer JDK 25 dans Manage Jenkins > Tools avec exactement ce nom.
-        jdk 'jdk-25'
+        // Déclarer JDK 21 dans Manage Jenkins > Tools avec exactement ce nom.
+        jdk 'jdk-21'
     }
 
     environment {

@@ -1,12 +1,12 @@
 # Pipeline Jenkins
 
-Le pipeline déclaratif du `Jenkinsfile` s'exécute sur l'agent étiqueté `linux-docker-jdk25-security`. Cet agent doit fournir Bash, Git, JDK 25, Docker CLI connecté à un moteur autorisé, Maven Wrapper (via Java), GitLeaks, Semgrep et Trivy. Le contrôleur Jenkins n'a pas besoin d'accéder au daemon Docker.
+Le pipeline déclaratif du `Jenkinsfile` s'exécute sur l'agent étiqueté `linux-docker-jdk21-security`. Cet agent doit fournir Bash, Git, JDK 21, Docker CLI connecté à un moteur autorisé, Maven Wrapper (via Java), GitLeaks, Semgrep et Trivy. Le contrôleur Jenkins n'a pas besoin d'accéder au daemon Docker.
 
 ## Stages et portes
 
 | Stage | Actions | Condition de passage |
 |---|---|---|
-| Checkout | `checkout scm`, branche et SHA, versions Java/Maven | checkout valide, JDK 25 visible |
+| Checkout | `checkout scm`, branche et SHA, versions Java/Maven | checkout valide, JDK 21 visible |
 | Build | `./mvnw clean compile` | compilation réussie |
 | Unit and integration tests | `./mvnw test`, JUnit/Surefire | tous les tests passent ; rapport publié |
 | Prepare security demonstration | `SECURITY_DEMO=gitleaks` ou `semgrep` : création de la fixture après checkout | aucun fichier vulnérable n'est présent en mode normal |
