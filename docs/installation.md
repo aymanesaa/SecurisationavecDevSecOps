@@ -2,7 +2,7 @@
 
 ## Java 21 et Maven
 
-Le projet cible exclusivement Java 21 : `java.version=21`, Maven Compiler `release=21`, image de build JDK 21 et runtime JRE 21. Spring Boot 3.5.16 annonce une compatibilité Java 17–25 dans sa documentation officielle ; Java 21 est donc supporté. Apache Maven 3.9.16 est lancé par Maven Wrapper 3.4.0, et les tests utilisent JUnit 5.
+Le projet cible exclusivement Java 21 : `java.version=21`, Maven Compiler `release=21`, image de build JDK 21 et runtime JRE 21. Spring Boot 4.2.1 (Spring Framework 7.1.1, Tomcat 11.0.30, Jackson 3.1.9) est compatible Java 21. Apache Maven 3.9.16 est lancé par Maven Wrapper 3.4.0. Les tests utilisent JUnit Jupiter 5.14.5 (JUnit 5), version épinglée via `junit-jupiter.version` car Spring Boot 4.2.1 référence par défaut JUnit 6 ; le test d'intégration démarre l'application sur un port aléatoire et l'interroge en HTTP, sans dépendre du starter de test Spring Boot.
 
 Vérifier :
 
@@ -28,7 +28,7 @@ docker compose logs -f
 docker compose down
 ```
 
-L'API est joignable sur `http://localhost:8080`. Le build en plusieurs étapes télécharge les images Java et les dépendances Maven depuis leurs registres. L'image finale tourne sous un utilisateur non-root.
+L'API est joignable sur `http://localhost:8080`. Le build en plusieurs étapes télécharge les images Java et les dépendances Maven depuis leurs registres. L'image finale tourne sous un utilisateur non-root et applique `apk upgrade --no-cache` pour intégrer les correctifs Alpine disponibles au moment du build.
 
 ## Outils de sécurité — installation et sources
 
