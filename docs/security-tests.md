@@ -58,19 +58,16 @@ Pour chaque nouvel essai, noter le paramètre choisi, le numéro de build, le co
 
 ## Résultats effectivement observés dans cet environnement
 
-Exécutions locales les 30/12/2026 avec GitLeaks 8.30.1, Semgrep 1.190.0 et Trivy 0.77.0 dans leurs images Docker versionnées (pas d'installation globale des scanners) :
+Exécution locale le 30/12/2026 avec GitLeaks 8.30.1, Semgrep 1.190.0 et Trivy 0.77.0 dans leurs images Docker versionnées (pas d'installation globale des scanners) :
 
 | Contrôle | Résultat observé |
 |---|---|
 | GitLeaks sur l'arbre de travail normal | Aucun finding. |
-| GitLeaks sur l'historique | Historique Git scanné, aucun finding. |
+| GitLeaks sur l'historique | 0 commit scanné : le dépôt local vient d'être initialisé et n'a pas encore de commit. Un clone GitHub avec historique alimentera ce contrôle. |
 | Fixture GitLeaks | Un finding ; le scan a renvoyé le code 1 attendu. |
 | Semgrep sur l'application normale | 0 finding bloquant ; 2 fichiers Java scannés. |
 | Fixture Semgrep | 1 finding `java-dangerous-runtime-exec` de sévérité `ERROR` ; code 1 attendu. |
 | Image ancienne Trivy | 27 CRITICAL et 109 HIGH dans le tableau Trivy ; le scan renvoie le code 1 attendu. |
-| Image applicative Java 21 avant remédiation | 10 CRITICAL et 28 HIGH dans le rapport JSON local ; le build Jenkins n°9 a relevé 27 HIGH et 10 CRITICAL et a échoué à Trivy, bloquant Docker Publish. |
-| Image applicative Java 21 après remédiation | 0 HIGH et 0 CRITICAL avec Trivy 0.77.0 ; code de sortie 0. |
+| Image applicative Java 21 Trivy | Le rapport JSON a 10 CRITICAL et 28 HIGH après le passage à Java 21. Le pipeline normal doit donc échouer à Trivy et ne pas publier. |
 
-Remédiation appliquée : Spring Boot 4.2.1 (Spring Framework 7.1.1, Tomcat 11.0.30, Jackson 3.1.9) à la place de Spring Boot 3.5.16, et `apk upgrade --no-cache` dans l'image runtime Alpine 3.24.4. Les seuils et règles de sécurité n'ont pas été modifiés. Aucune exclusion de vulnérabilité n'a été ajoutée.
-
-Les trois démonstrations ont été rejouées localement après remédiation : chaque fixture déclenche le blocage attendu (code 1), puis les fixtures source ont été supprimées. Les 4 tests JUnit passent sous Java 21 dans `maven:3.9.16-eclipse-temurin-21` (et sous le JDK local), le build multi-stage produit une image qui démarre sous l'utilisateur `10001:10001` et répond `{"status":"UP"}` sur `/api/health` ainsi que le message attendu sur `/api/hello` ; Docker Compose passe `healthy`. GitLeaks et Semgrep ne remontent aucun finding bloquant sur l'état normal, et Trivy ne relève aucune CVE HIGH/CRITICAL sur l'image applicative. Le pipeline Jenkins avait exécuté tous les stages jusqu'à Trivy au build n°9 sur le commit `977d9c6` ; l'échec Trivy portait sur les vulnérabilités réelles de l'ancienne image. Les changements de remédiation sont locaux et doivent être poussés vers GitHub par le propriétaire, puis un nouveau build Jenkins doit confirmer le pipeline complet. Aucun push Docker Hub n'a eu lieu.
+Les trois commandes de scan local des fixtures ont été exécutées et les fixtures source ont été supprimées ensuite. Docker Compose a aussi été lancé : l'API a renvoyé `{"status":"UP"}` et le conteneur est passé `healthy`. Les tests JUnit (4 au total) et le build multi-stage passent. Un job Jenkins a été déclenché, mais les premières tentatives se sont arrêtées avant les stages de sécurité à cause de la configuration JDK/Maven. Le Maven Wrapper et les 4 tests ont depuis été vérifiés dans le conteneur Jenkins avec Java 21. Le `Jenkinsfile` actualisé doit encore être poussé manuellement vers GitHub puis relancé ; aucun push Docker Hub n'a eu lieu. Le blocage Trivy sur l'image applicative est un finding réel de la base CVE utilisée, pas un test simulé ; les dépendances concernées doivent être remédiées avant toute publication.

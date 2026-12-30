@@ -26,9 +26,9 @@ flowchart TD
 ## Composants
 
 - `src/main`: API REST sans stockage ni secret. `/api/hello` et `/api/health` renvoient des objets JSON.
-- `src/test`: tests unitaires du contrôleur et tests d'intégration HTTP (serveur Spring Boot démarré sur un port aléatoire, client Java `HttpClient`).
+- `src/test`: tests unitaires du contrôleur et tests d'intégration HTTP avec Spring Boot/MockMvc.
 - `pom.xml`, `mvnw*`, `.mvn/wrapper`: versions du framework, niveau bytecode 21 et distribution Maven reproductible.
-- `Dockerfile`: compilation Maven/JDK 21 puis runtime `eclipse-temurin:21-jre-alpine` avec `apk upgrade --no-cache` ; utilisateur UID 10001, JAR seul copié.
+- `Dockerfile`: compilation Maven/JDK 21 puis runtime `eclipse-temurin:21-jre-alpine` ; utilisateur UID 10001, JAR seul copié.
 - `compose.yaml`: exposition locale de 8080, healthcheck, système de fichiers en lecture seule, capacités retirées et `no-new-privileges`.
 - `.gitleaks.toml`, `.semgrep/rules.yaml`: paramètres/règles spécifiques au dépôt.
 - `scripts/`: scans et scénarios de détection à la demande.
