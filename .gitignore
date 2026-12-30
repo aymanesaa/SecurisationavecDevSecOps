@@ -1,0 +1,34 @@
+# Maven / Java
+target/
+*.class
+*.jar
+*.war
+*.log
+hs_err_pid*
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.project
+.classpath
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local configuration / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Security scan outputs (keep directory placeholder)
+reports/*
+!reports/.gitkeep
+
+# Ephemeral security demonstration fixtures (created only on demand)
+security-test-secret.txt
+src/main/java/com/devsecops/demo/VulnerableCommand.java

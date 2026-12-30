@@ -1,0 +1,11 @@
+.git
+.github
+.idea
+.vscode
+.mvn/wrapper/maven-wrapper.jar
+reports/*
+!reports/.gitkeep
+target
+**/*.log
+.env
+.env.*

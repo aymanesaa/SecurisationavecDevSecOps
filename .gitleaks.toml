@@ -1,0 +1,19 @@
+title = "Configuration GitLeaks — projet DevSecOps"
+
+[extend]
+useDefault = true
+
+# Règle dédiée à la démonstration : cette valeur n'est pas un credential.
+[[rules]]
+id = "demo-fake-secret"
+description = "Marqueur fictif utilisé uniquement pour tester le blocage GitLeaks"
+regex = '''DEMO_FAKE_SECRET_[A-Z0-9]{32}'''
+secretGroup = 0
+keywords = ["DEMO_FAKE_SECRET_"]
+
+[allowlist]
+description = "Aucune exclusion globale : tout finding doit être analysé."
+paths = [
+  '''(^|/)target/''',
+  '''(^|/)reports/''',
+]

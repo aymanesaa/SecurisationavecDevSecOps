@@ -1,0 +1,81 @@
+rules:
+  - id: java-dangerous-runtime-exec
+    message: >-
+      Exécution de commande système non sûre via Runtime.exec. Éviter les commandes
+      construites depuis des données contrôlables et préférer des API dédiées avec
+      arguments validés.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      category: security
+      technology: [java]
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+      confidence: HIGH
+    pattern-either:
+      - pattern: Runtime.getRuntime().exec($COMMAND)
+      - pattern: $RUNTIME.exec($COMMAND)
+
+  - id: java-sql-statement-dynamic-query
+    message: >-
+      Requête SQL dynamique exécutée avec Statement. Utiliser des requêtes
+      paramétrées (PreparedStatement) afin de prévenir les injections SQL.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      category: security
+      technology: [java, jdbc]
+      cwe: "CWE-89: SQL Injection"
+      confidence: MEDIUM
+    patterns:
+      - pattern: $STATEMENT.execute($QUERY)
+      - metavariable-type:
+          metavariable: $STATEMENT
+          type: java.sql.Statement
+
+  - id: spring-permissive-cors-wildcard
+    message: >-
+      Une configuration CORS Spring autorisant toutes les origines est trop permissive.
+      Restreindre les origines aux domaines explicitement nécessaires.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      category: security
+      technology: [spring]
+      cwe: "CWE-942: Permissive Cross-domain Policy"
+      confidence: MEDIUM
+    pattern-either:
+      - pattern: '@CrossOrigin(origins = "*")'
+      - pattern: '@CrossOrigin("*")'
+
+  - id: spring-requestbody-without-validation
+    message: >-
+      Un paramètre Spring @RequestBody sans @Valid/@Validated n'applique pas
+      automatiquement la validation Bean Validation. Valider le DTO avant traitement.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      category: security
+      technology: [spring, validation]
+      cwe: "CWE-20: Improper Input Validation"
+      confidence: MEDIUM
+    patterns:
+      - pattern: |
+          $RET $METHOD(..., @RequestBody $TYPE $BODY, ...) {
+            ...
+          }
+      - pattern-not: |
+          $RET $METHOD(..., @Valid @RequestBody $TYPE $BODY, ...) {
+            ...
+          }
+      - pattern-not: |
+          $RET $METHOD(..., @Validated @RequestBody $TYPE $BODY, ...) {
+            ...
+          }
+      - pattern-not: |
+          $RET $METHOD(..., @RequestBody @Valid $TYPE $BODY, ...) {
+            ...
+          }
+      - pattern-not: |
+          $RET $METHOD(..., @RequestBody @Validated $TYPE $BODY, ...) {
+            ...
+          }
